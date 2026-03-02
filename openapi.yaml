@@ -1,0 +1,929 @@
+openapi: 3.0.0
+info:
+  title: Go E-Wallet API
+  description: Digital wallet API for managing user accounts, balances, and transactions with concurrent webhook processing
+  version: 1.0.0
+  contact:
+    name: API Support
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:3000
+    description: Development server
+
+paths:
+  /api/v1/auth/register:
+    post:
+      tags:
+        - Authentication
+      summary: Register a new user
+      description: Create a new user account with email and password
+      operationId: registerUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRegisterRequest'
+      responses:
+        '200':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthRegisterResponse'
+        '400':
+          description: Invalid request payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBadRequestResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInternalServerResponse'
+
+  /api/v1/auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: Login user
+      description: Authenticate user and return JWT access token
+      operationId: loginUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthLoginRequest'
+      responses:
+        '200':
+          description: User logged in successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthLoginResponse'
+        '400':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInvalidCredentialsResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorizedResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInternalServerResponse'
+
+  /api/v1/me:
+    get:
+      tags:
+        - Authentication
+      summary: Get user profile
+      description: Retrieve the authenticated user's profile information
+      operationId: getUserProfile
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: User profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthGetProfileResponse'
+        '401':
+          description: Unauthorized - missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorizedResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInternalServerResponse'
+
+  /api/v1/wallet:
+    get:
+      tags:
+        - Wallet
+      summary: Get wallet balance
+      description: Retrieve the authenticated user's wallet balance
+      operationId: getWalletBalance
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Wallet balance retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletGetBalanceResponse'
+        '401':
+          description: Unauthorized - missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorizedResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInternalServerResponse'
+
+  /api/v1/wallet/dashboard:
+    get:
+      tags:
+        - Wallet
+      summary: Get wallet dashboard
+      description: Retrieve wallet balance and transactions concurrently
+      operationId: getWalletDashboard
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          description: Page number (starting from 1)
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            example: 1
+        - name: limit
+          in: query
+          description: Number of records per page
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            example: 10
+      responses:
+        '200':
+          description: Dashboard data retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletGetDashboardResponse'
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBadRequestResponse'
+        '401':
+          description: Unauthorized - missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorizedResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInternalServerResponse'
+
+  /api/v1/wallet/transactions:
+    get:
+      tags:
+        - Wallet
+      summary: Get wallet transactions
+      description: Retrieve paginated list of user's transactions
+      operationId: getWalletTransactions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          description: Page number (starting from 1)
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            example: 1
+        - name: limit
+          in: query
+          description: Number of records per page
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            example: 10
+      responses:
+        '200':
+          description: Transactions retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletGetTransactionsResponse'
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBadRequestResponse'
+        '401':
+          description: Unauthorized - missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorizedResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInternalServerResponse'
+
+  /api/v1/wallet/topup:
+    post:
+      tags:
+        - Wallet
+      summary: Create topup transaction
+      description: Initiate a wallet topup transaction with pending status
+      operationId: createTopup
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalletCreateTopupRequest'
+      responses:
+        '200':
+          description: Topup transaction created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletCreateTopupResponse'
+        '400':
+          description: Invalid request payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBadRequestResponse'
+        '401':
+          description: Unauthorized - missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorizedResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInternalServerResponse'
+
+  /api/v1/webhook/payment:
+    post:
+      tags:
+        - Webhook
+      summary: Handle payment webhook asynchronously
+      description: Process payment status callback from payment provider using worker pool for concurrent processing
+      operationId: handlePaymentWebhookAsync
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalletHandlePaymentWebhookRequest'
+      responses:
+        '202':
+          description: Webhook received and queued for processing
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 202
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "webhook received and queued for processing"
+        '400':
+          description: Invalid request payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBadRequestResponse'
+        '401':
+          description: Unauthorized - missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorizedResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInternalServerResponse'
+
+  /api/v1/wallet/transfer/internal:
+    post:
+      tags:
+        - Wallet
+      summary: Transfer to internal user
+      description: Transfer funds to another user in the system
+      operationId: transferInternal
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalletTransferInternalRequest'
+      responses:
+        '200':
+          description: Internal transfer completed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletTransferInternalResponse'
+        '400':
+          description: Invalid request payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBadRequestResponse'
+        '401':
+          description: Unauthorized - missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorizedResponse'
+        '404':
+          description: Receiver not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBadRequestResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInternalServerResponse'
+
+  /api/v1/wallet/transfer/external:
+    post:
+      tags:
+        - Wallet
+      summary: Transfer to external bank
+      description: Transfer funds to external bank account
+      operationId: transferExternal
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalletTransferExternalRequest'
+      responses:
+        '200':
+          description: External transfer initiated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletTransferExternalResponse'
+        '400':
+          description: Invalid request payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBadRequestResponse'
+        '401':
+          description: Unauthorized - missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorizedResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInternalServerResponse'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT access token obtained from login endpoint
+
+  schemas:
+    # Authentication Schemas
+    AuthRegisterRequest:
+      type: object
+      required:
+        - name
+        - email
+        - password
+      properties:
+        name:
+          type: string
+          description: User's full name
+          example: John Doe
+        email:
+          type: string
+          format: email
+          description: User's email address
+          example: john@example.com
+        password:
+          type: string
+          format: password
+          description: User's password
+          example: password123
+
+    AuthRegisterResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 200
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "success register"
+        data:
+          type: object
+          properties:
+            user_id:
+              type: string
+              format: uuid
+              description: Unique user identifier
+              example: "550e8400-e29b-41d4-a716-446655440000"
+            email:
+              type: string
+              format: email
+              example: john@example.com
+
+    AuthLoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          description: User's email address
+          example: john@example.com
+        password:
+          type: string
+          format: password
+          description: User's password
+          example: password123
+
+    AuthLoginResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 200
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "success login"
+        data:
+          type: object
+          properties:
+            access_token:
+              type: string
+              description: JWT access token for authenticated requests
+              example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+
+    AuthGetProfileResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 200
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "ok"
+        data:
+          type: object
+          properties:
+            user_id:
+              type: string
+              format: uuid
+              example: "550e8400-e29b-41d4-a716-446655440000"
+            name:
+              type: string
+              example: John Doe
+            email:
+              type: string
+              format: email
+              example: john@example.com
+
+    # Wallet Schemas
+    WalletGetBalanceResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 200
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "success get balance"
+        data:
+          type: object
+          properties:
+            balance:
+              type: number
+              format: double
+              description: Current wallet balance
+              example: 50000.00
+
+    WalletCreateTopupRequest:
+      type: object
+      required:
+        - amount
+      properties:
+        amount:
+          type: number
+          format: double
+          description: Topup amount
+          minimum: 0.01
+          example: 100000.00
+
+    WalletCreateTopupResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 200
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "success create topup"
+        data:
+          type: object
+          properties:
+            transaction_id:
+              type: string
+              format: uuid
+              description: Transaction ID for the topup
+              example: "550e8400-e29b-41d4-a716-446655440000"
+            status:
+              type: string
+              description: Current status of the topup
+              example: pending
+
+    WalletGetTransactionDataResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        type:
+          type: string
+          enum:
+            - topup
+            - transfer
+            - withdrawal
+          description: Type of transaction
+          example: transfer
+        direction:
+          type: string
+          enum:
+            - credit
+            - debit
+          description: Direction of transaction
+          example: debit
+        amount:
+          type: number
+          format: double
+          description: Transaction amount
+          example: 50000.00
+        status:
+          type: string
+          enum:
+            - pending
+            - success
+            - failed
+          description: Status of the transaction
+          example: success
+        created_at:
+          type: string
+          format: date-time
+          description: Timestamp when transaction was created
+          example: "2024-02-26T10:30:00Z"
+
+    WalletGetTransactionsResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 200
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "success get transactions"
+        data:
+          type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/WalletGetTransactionDataResponse'
+            page:
+              type: integer
+              description: Current page number
+              example: 1
+            limit:
+              type: integer
+              description: Number of records per page
+              example: 10
+            total:
+              type: integer
+              description: Total number of records
+              example: 42
+            total_pages:
+              type: integer
+              description: Total number of pages
+              example: 5
+
+    WalletGetDashboardResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 200
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "success get dashboard"
+        data:
+          type: object
+          properties:
+            balance:
+              type: number
+              format: double
+              description: Current wallet balance
+              example: 50000.00
+            transactions:
+              type: object
+              properties:
+                data:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/WalletGetTransactionDataResponse'
+                page:
+                  type: integer
+                  example: 1
+                limit:
+                  type: integer
+                  example: 10
+                total:
+                  type: integer
+                  example: 42
+                total_pages:
+                  type: integer
+                  example: 5
+              description: Paginated transaction data
+
+    WalletHandlePaymentWebhookRequest:
+      type: object
+      required:
+        - transaction_id
+        - status
+      properties:
+        transaction_id:
+          type: string
+          format: uuid
+          description: Transaction ID to update
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        status:
+          type: string
+          enum:
+            - pending
+            - success
+            - failed
+          description: New status for the transaction
+          example: success
+
+    WalletTransferInternalRequest:
+      type: object
+      required:
+        - receiver_email
+        - amount
+      properties:
+        receiver_email:
+          type: string
+          format: email
+          description: Email address of the receiver
+          example: recipient@example.com
+        amount:
+          type: number
+          format: double
+          description: Amount to transfer
+          minimum: 0.01
+          example: 25000.00
+        description:
+          type: string
+          description: Optional transfer description
+          example: Payment for lunch
+
+    WalletTransferInternalResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 200
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "ok"
+        data:
+          type: object
+          properties:
+            transaction_group_id:
+              type: string
+              format: uuid
+              description: Group ID for the transfer transaction pair
+              example: "550e8400-e29b-41d4-a716-446655440000"
+            status:
+              type: string
+              enum:
+                - pending
+                - success
+                - failed
+              description: Status of the transfer
+              example: success
+
+    WalletTransferExternalRequest:
+      type: object
+      required:
+        - bank_name
+        - account_number
+        - amount
+      properties:
+        bank_name:
+          type: string
+          description: External bank name
+          example: BCA
+        account_number:
+          type: string
+          description: External account number
+          example: "1234567890"
+        amount:
+          type: number
+          format: double
+          description: Amount to transfer
+          minimum: 0.01
+          example: 50000.00
+        description:
+          type: string
+          description: Optional transfer description
+          example: Bill payment
+
+    WalletTransferExternalResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 200
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "ok"
+        data:
+          type: object
+          properties:
+            transaction_id:
+              type: string
+              format: uuid
+              description: Transaction ID for the external transfer
+              example: "550e8400-e29b-41d4-a716-446655440000"
+            status:
+              type: string
+              enum:
+                - pending
+                - success
+                - failed
+              description: Status of the transfer
+              example: pending
+
+    # Error Schema
+    ErrorBadRequestResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 400
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: "bad request"
+        data:
+          type: object
+          description: Error details
+          properties:
+            email:
+              type: string
+              example: "this field is required"
+    ErrorInternalServerResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 500
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: "internal server error"
+        data:
+          type: string
+          description: Error details
+          example: "error details"
+    ErrorInvalidCredentialsResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 401
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: "wrong email or password"
+        data:
+          type: object
+          description: Error details
+    ErrorUnauthorizedResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 401
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: "invalid or expired token"
+        data:
+          type: object
+          description: Error details
+
+tags:
+  - name: Authentication
+    description: User authentication endpoints
+  - name: Wallet
+    description: Wallet management and transaction endpoints (with concurrent dashboard support)
+  - name: Webhook
+    description: Webhook endpoints for asynchronous payment provider callbacks with worker pool processing

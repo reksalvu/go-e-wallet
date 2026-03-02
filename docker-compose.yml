@@ -1,0 +1,17 @@
+version: '3'
+services:
+  go-e-wallet:
+    image: "go-e-wallet:1.0.0"
+    restart: unless-stopped
+    container_name: go_e_wallet
+    ports:
+      - 3000:3000
+    environment:
+      DATABASE_USER: "postgres"
+      DATABASE_PASSWORD: "rahasia"
+      DATABASE_HOST: "host.docker.internal"
+      DATABASE_PORT: "5432"
+      DATABASE_NAME: "go_e_wallet"
+      JWT_SECRET: "very-long-random-secret-32-chars-min-2025!!"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
